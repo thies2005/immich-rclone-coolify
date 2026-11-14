@@ -147,13 +147,6 @@ ok "Directories created"
 if [ "$RERUN" = "1" ]; then
     REMOTE_NAME=$(grep '^\[' "${CONFIG_DIR}/rclone.conf" | head -1 | tr -d '[]')
     ok "Re-using existing credentials from ${CONFIG_DIR}/rclone.conf (remote: ${REMOTE_NAME})"
-    if ! grep -q '^RCLONE_MOUNT_EXCLUDE=' "${CONFIG_DIR}/mount.env"; then
-        if [ -s "${CONFIG_DIR}/mount.env" ] && [ -n "$(tail -c1 "${CONFIG_DIR}/mount.env")" ]; then
-            printf '\n' >> "${CONFIG_DIR}/mount.env"
-        fi
-        printf 'RCLONE_MOUNT_EXCLUDE="/Software Development/Coolify Backups/**"\n' >> "${CONFIG_DIR}/mount.env"
-        ok "Backfilled RCLONE_MOUNT_EXCLUDE in ${CONFIG_DIR}/mount.env"
-    fi
 else
     echo ""
     echo "══════════════════════════════════════════════════════════════"
@@ -224,7 +217,6 @@ RCLONE_RETRIES=5
 RCLONE_LOW_LEVEL_RETRIES=10
 RCLONE_TIMEOUT=300s
 RCLONE_CONTIMEOUT=30s
-RCLONE_MOUNT_EXCLUDE="/Software Development/Coolify Backups/**"
 ENVEOF
     ok "mount.env saved to ${CONFIG_DIR}/mount.env"
 fi
@@ -292,7 +284,6 @@ exec "${RCLONE_BIN}" mount \
     --low-level-retries "${RCLONE_LOW_LEVEL_RETRIES}" \
     --timeout "${RCLONE_TIMEOUT}" \
     --contimeout "${RCLONE_CONTIMEOUT}" \
-    --exclude "${RCLONE_MOUNT_EXCLUDE:-/Software Development/Coolify Backups/**}" \
     --no-checksum \
     --allow-other \
     --use-mmap \

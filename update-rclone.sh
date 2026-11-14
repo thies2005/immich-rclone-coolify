@@ -31,7 +31,6 @@ warn()  { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 fail()  { echo -e "${RED}[FAIL]${NC}  $*" >&2; exit 1; }
 
 SERVICE_NAME="immich-rclone"
-COOLIFY_MOUNT_SERVICE="coolify-backups-mount.service"
 INSTALL_DIR="/opt/immich-rclone"
 MOUNT_POINT="/mnt/immich-external-library"
 LOG_FILE="/var/log/immich-rclone/rclone.log"
@@ -95,19 +94,6 @@ if [ "${SKIP_CONTAINERS}" = "0" ] && command -v docker &>/dev/null && docker inf
 fi
 
 CONTAINERS_STOPPED=0
-COOLIFY_MOUNT_STOPPED=0
-
-restart_coolify_mount() {
-    if [ "${COOLIFY_MOUNT_STOPPED}" = "1" ]; then
-        COOLIFY_MOUNT_STOPPED=0
-        info "Restarting ${COOLIFY_MOUNT_SERVICE}..."
-        if systemctl start "${COOLIFY_MOUNT_SERVICE}"; then
-            ok "${COOLIFY_MOUNT_SERVICE} restarted"
-        else
-            warn "Failed to restart ${COOLIFY_MOUNT_SERVICE} — check: systemctl status ${COOLIFY_MOUNT_SERVICE}"
-        fi
-    fi
-}
 
 restart_containers() {
     if [ "${CONTAINERS_STOPPED}" = "1" ] && [ ${#CONTAINERS[@]} -gt 0 ]; then
@@ -135,7 +121,6 @@ restart_containers() {
 cleanup_on_exit() {
     local rc=$?
     set +e
-    restart_coolify_mount
     restart_containers
     exit "${rc}"
 }
@@ -152,15 +137,6 @@ elif [ ${#CONTAINERS[@]} -gt 0 ]; then
     docker stop "${CONTAINERS[@]}" >/dev/null
 else
     info "No running containers bind-mount ${MOUNT_POINT} — nothing to stop"
-fi
-
-# Stop coolify-backups-mount.service if installed and active so it doesn't keep
-# running on a deleted /opt/immich-rclone/rclone binary inode (its config in
-# /etc/coolify-backup/rclone.conf is separate from /etc/immich-rclone/rclone.conf).
-if command -v systemctl &>/dev/null && systemctl is-active --quiet "${COOLIFY_MOUNT_SERVICE}"; then
-    info "Stopping ${COOLIFY_MOUNT_SERVICE} before replacing ${INSTALL_DIR}/rclone..."
-    COOLIFY_MOUNT_STOPPED=1
-    systemctl stop "${COOLIFY_MOUNT_SERVICE}"
 fi
 
 # ── 4. Rebuild rclone via install.sh ────────────────────────────────────────
@@ -182,7 +158,6 @@ if ! mountpoint -q "${MOUNT_POINT}"; then
     warn "Mount ${MOUNT_POINT} is not mounted"
 fi
 
-restart_coolify_mount
 restart_containers
 
 NEW_VERSION="$(describe_rclone_version)"
