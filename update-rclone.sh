@@ -96,6 +96,7 @@ fi
 CONTAINERS_STOPPED=0
 
 restart_containers() {
+    local c status failed=0
     if [ "${CONTAINERS_STOPPED}" = "1" ] && [ ${#CONTAINERS[@]} -gt 0 ]; then
         CONTAINERS_STOPPED=0
         info "Starting containers again..."
@@ -105,17 +106,23 @@ restart_containers() {
         fi
         info "Waiting for containers to become healthy (max 120s)..."
         for c in "${CONTAINERS[@]}"; do
-            STATUS="unknown"
+            status="unknown"
             for _ in $(seq 1 60); do
-                STATUS="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${c}" 2>/dev/null || echo "unknown")"
-                if [ "${STATUS}" = "healthy" ] || [ "${STATUS}" = "running" ]; then
+                status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${c}" 2>/dev/null || echo "unknown")"
+                if [ "${status}" = "healthy" ] || [ "${status}" = "running" ]; then
                     break
                 fi
                 sleep 2
             done
-            ok "${c}: ${STATUS}"
+            if [ "${status}" = "healthy" ] || [ "${status}" = "running" ]; then
+                ok "${c}: ${status}"
+            else
+                warn "${c} did not become healthy: ${status}"
+                failed=1
+            fi
         done
     fi
+    return "${failed}"
 }
 
 cleanup_on_exit() {
